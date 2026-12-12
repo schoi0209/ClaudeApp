@@ -76,7 +76,7 @@ APP_PASSWORD=원하는-비밀번호
 | 항목 | 설명 |
 |---|---|
 | `EBAY_ENV` | `sandbox`(테스트) → 충분히 확인 후 `production` |
-| `EBAY_MARKETPLACE_ID` | 판매할 마켓. `EBAY_US`, `EBAY_AU`, `EBAY_GB`, `EBAY_CA`, `EBAY_DE` (통화·언어 자동 적용) |
+| `EBAY_MARKETPLACE_ID` | 판매할 마켓 (기본 `EBAY_AU`, AUD · en-AU). `EBAY_US`, `EBAY_AU`, `EBAY_GB`, `EBAY_CA`, `EBAY_DE` (통화·언어 자동 적용) |
 | 비용 | Claude API: 상품당 2회 호출 (사진 분석 + 다듬기). eBay API는 무료 (일일 호출 한도 있음) |
 | 데이터 | `data/drafts.json`, `data/uploads/`, `data/ebay_token.json` – 지우면 초기화 |
 | 등록 실패 | 오류 메시지가 화면에 그대로 표시됩니다. 대부분 필수 상세 항목 누락, 카테고리별 허용되지 않는 상태(Condition), 정책 미설정입니다. |

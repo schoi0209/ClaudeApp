@@ -16,7 +16,7 @@ export const MARKETPLACES = {
   EBAY_CA: { currency: "CAD", language: "en-CA", country: "CA", site: "ebay.ca" },
   EBAY_DE: { currency: "EUR", language: "de-DE", country: "DE", site: "ebay.de" },
 };
-export const MARKETPLACE_ID = MARKETPLACES[process.env.EBAY_MARKETPLACE_ID] ? process.env.EBAY_MARKETPLACE_ID : "EBAY_US";
+export const MARKETPLACE_ID = MARKETPLACES[process.env.EBAY_MARKETPLACE_ID] ? process.env.EBAY_MARKETPLACE_ID : "EBAY_AU";
 export const MARKET = MARKETPLACES[MARKETPLACE_ID];
 
 const SCOPES = [
