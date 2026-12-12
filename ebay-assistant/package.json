@@ -8,9 +8,12 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env server.js",
     "dev": "node --watch --env-file-if-exists=.env server.js",
-    "check": "node --check server.js && node --check lib/ebay.js && node --check lib/ai.js && node --check lib/store.js"
+    "check": "node --check server.js && node --check lib/ebay.js && node --check lib/ai.js && node --check lib/store.js",
+    "check:ebay": "node --env-file-if-exists=.env scripts/check-ebay.js"
   },
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
     "express": "^5.1.0",
