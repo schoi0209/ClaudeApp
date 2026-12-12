@@ -1,0 +1,20 @@
+{
+  "name": "ebay-ai-assistant",
+  "version": "0.1.0",
+  "private": true,
+  "description": "개인용 eBay AI Assistant – 사진으로 판매글을 만들고 검토 후 eBay에 등록",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.js",
+    "dev": "node --watch --env-file-if-exists=.env server.js",
+    "check": "node --check server.js && node --check lib/ebay.js && node --check lib/ai.js && node --check lib/store.js"
+  },
+  "engines": { "node": ">=22" },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
+    "express": "^5.1.0",
+    "multer": "^2.0.2",
+    "zod": "^4.1.0"
+  }
+}
