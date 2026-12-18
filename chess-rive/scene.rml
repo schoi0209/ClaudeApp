@@ -1,0 +1,323 @@
+<Rive version="1" kind="fragment">
+    <!-- Chess for a phone screen. The board is Board.luau (rules in
+         ChessEngine.luau); everything around it is markup bound to the Chess
+         view model. Buttons fire view model triggers that the board script
+         listens to, and the script writes the status and move list back. -->
+    <Artboard defaultStateMachineId="0:7" viewModelId="0:40" viewModelInstanceId="0:60" clip="true"
+              width="390" height="760" styleId="0:5" name="Chess" id="0:2">
+        <LayoutComponentStyle name="Artboard Style" id="0:5"/>
+        <Fill name="Background">
+            <SolidColor colorValue="FF14161B" name="Color"/>
+        </Fill>
+
+        <LayoutComponent width="390" height="760" styleId="0:11" name="Screen" id="0:10">
+            <LayoutComponentStyle layoutWidthScaleType="fill" layoutHeightScaleType="fill"
+                                  flexDirectionValue="column" layoutAlignmentType="topCenter"
+                                  gapVertical="14"
+                                  paddingLeft="16" paddingRight="16" paddingTop="20" paddingBottom="20"
+                                  name="Screen Style" id="0:11"/>
+
+            <!-- Header: title on the left, current mode on the right -->
+            <LayoutComponent clip="false" styleId="0:13" name="Header" id="0:12">
+                <LayoutComponentStyle layoutWidthScaleType="fill" layoutHeightScaleType="hug"
+                                      flexDirectionValue="row" layoutAlignmentType="spaceBetweenCenter"
+                                      name="Header Style" id="0:13"/>
+                <Text name="Title" id="0:14">
+                    <LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="Title Layout"/>
+                    <TextStylePaint fontSize="28" fontAssetId="0:90" name="Title Style" id="0:15">
+                        <Fill name="Fill"><SolidColor colorValue="FFF4F1EA" name="C"/></Fill>
+                    </TextStylePaint>
+                    <TextValueRun styleId="0:15" text="Chess" name="Run"/>
+                </Text>
+                <Text name="Mode Caption" id="0:16">
+                    <LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="Mode Caption Layout"/>
+                    <TextStylePaint fontSize="14" fontAssetId="0:91" name="Caption Style" id="0:17">
+                        <Fill name="Fill"><SolidColor colorValue="FF8D94A3" name="C"/></Fill>
+                    </TextStylePaint>
+                    <TextValueRun styleId="0:17" text="vs Computer · Medium" name="Run">
+                        <DataBindContext sourcePathIds="0:40-0:53" propertyKey="268"/>
+                    </TextValueRun>
+                </Text>
+            </LayoutComponent>
+
+            <!-- Status bar -->
+            <LayoutComponent clip="true" height="48" styleId="0:21" name="Status" id="0:20">
+                <LayoutComponentStyle layoutWidthScaleType="fill" layoutHeightScaleType="fixed"
+                                      flexDirectionValue="row" layoutAlignmentType="centerLeft"
+                                      paddingLeft="16" paddingRight="16" cornerRadiusTL="14"
+                                      name="Status Style" id="0:21"/>
+                <Fill name="Fill">
+                    <SolidColor colorValue="FF22262E" name="C">
+                        <DataBindContext sourcePathIds="0:40-0:66" propertyKey="37"/>
+                    </SolidColor>
+                </Fill>
+                <Text name="Status Text" id="0:22">
+                    <LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="Status Text Layout"/>
+                    <TextStylePaint fontSize="17" fontAssetId="0:90" name="Status Style" id="0:23">
+                        <Fill name="Fill"><SolidColor colorValue="FFF4F1EA" name="C"/></Fill>
+                    </TextStylePaint>
+                    <TextValueRun styleId="0:23" text="Your move" name="Run">
+                        <DataBindContext sourcePathIds="0:40-0:41" propertyKey="268"/>
+                    </TextValueRun>
+                </Text>
+            </LayoutComponent>
+
+            <!-- Middle: centres the players and the board in the space left over -->
+            <LayoutComponent clip="false" width="358" height="500" styleId="0:181" name="Middle" id="0:180">
+                <LayoutComponentStyle layoutWidthScaleType="fill" layoutHeightScaleType="fill"
+                                      flexDirectionValue="row" layoutAlignmentType="center"
+                                      name="Middle Style" id="0:181"/>
+                <LayoutComponent clip="false" styleId="0:183" name="Board Stack" id="0:182">
+                    <LayoutComponentStyle layoutWidthScaleType="fill" layoutHeightScaleType="hug"
+                                          maxWidth="600" maxWidthUnitsValue="points"
+                                          flexDirectionValue="column" gapVertical="6"
+                                          name="Board Stack Style" id="0:183"/>
+                    <!-- Black player: name, then the pieces they have taken and the material lead -->
+                    <LayoutComponent clip="false" height="30" styleId="0:161" name="Black Bar" id="0:160">
+                        <LayoutComponentStyle layoutWidthScaleType="fill" layoutHeightScaleType="fixed"
+                                              flexDirectionValue="row" layoutAlignmentType="centerLeft"
+                                              gapHorizontal="10" paddingLeft="4" paddingRight="4"
+                                              name="Black Bar Style" id="0:161"/>
+                        <Text name="Black Name" id="0:162">
+                            <LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="Black Name Layout"/>
+                            <TextStylePaint fontSize="15" fontAssetId="0:90" name="Player Style" id="0:163">
+                                <Fill name="Fill"><SolidColor colorValue="FFE6E2D8" name="C"/></Fill>
+                            </TextStylePaint>
+                            <TextValueRun styleId="0:163" text="Computer" name="Run">
+                                <DataBindContext sourcePathIds="0:40-0:56" propertyKey="268"/>
+                            </TextValueRun>
+                        </Text>
+                        <Text name="Black Captures" id="0:164">
+                            <LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="Black Captures Layout"/>
+                            <TextStylePaint fontSize="19" fontAssetId="0:92" name="Captured Style" id="0:165">
+                                <Fill name="Fill"><SolidColor colorValue="FFAEB4C0" name="C"/></Fill>
+                            </TextStylePaint>
+                            <TextStylePaint fontSize="13" fontAssetId="0:90" name="Lead Style" id="0:166">
+                                <Fill name="Fill"><SolidColor colorValue="FF8D94A3" name="C"/></Fill>
+                            </TextStylePaint>
+                            <TextValueRun styleId="0:165" text="" name="Pieces">
+                                <DataBindContext sourcePathIds="0:40-0:57" propertyKey="268"/>
+                            </TextValueRun>
+                            <TextValueRun styleId="0:166" text="" name="Lead">
+                                <DataBindContext sourcePathIds="0:40-0:58" propertyKey="268"/>
+                            </TextValueRun>
+                        </Text>
+                    </LayoutComponent>
+
+                    <!-- The board: square, as wide as the stack -->
+                    <LayoutComponent clip="false" width="358" height="358" styleId="0:31" name="Board Area" id="0:30">
+                        <LayoutComponentStyle layoutWidthScaleType="fill" layoutHeightScaleType="fixed"
+                                              aspectRatio="1" aspectRatioAxisValue="width"
+                                              name="Board Area Style" id="0:31"/>
+                        <ScriptedLayout scriptAssetId="0:81" name="Board" id="0:32"/>
+                    </LayoutComponent>
+
+                    <!-- White player: name, then the pieces they have taken and the material lead -->
+                    <LayoutComponent clip="false" height="30" styleId="0:171" name="White Bar" id="0:170">
+                        <LayoutComponentStyle layoutWidthScaleType="fill" layoutHeightScaleType="fixed"
+                                              flexDirectionValue="row" layoutAlignmentType="centerLeft"
+                                              gapHorizontal="10" paddingLeft="4" paddingRight="4"
+                                              name="White Bar Style" id="0:171"/>
+                        <Text name="White Name" id="0:172">
+                            <LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="White Name Layout"/>
+                            <TextStylePaint fontSize="15" fontAssetId="0:90" name="Player Style" id="0:173">
+                                <Fill name="Fill"><SolidColor colorValue="FFE6E2D8" name="C"/></Fill>
+                            </TextStylePaint>
+                            <TextValueRun styleId="0:173" text="You" name="Run">
+                                <DataBindContext sourcePathIds="0:40-0:59" propertyKey="268"/>
+                            </TextValueRun>
+                        </Text>
+                        <Text name="White Captures" id="0:174">
+                            <LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="White Captures Layout"/>
+                            <TextStylePaint fontSize="19" fontAssetId="0:92" name="Captured Style" id="0:175">
+                                <Fill name="Fill"><SolidColor colorValue="FFAEB4C0" name="C"/></Fill>
+                            </TextStylePaint>
+                            <TextStylePaint fontSize="13" fontAssetId="0:90" name="Lead Style" id="0:176">
+                                <Fill name="Fill"><SolidColor colorValue="FF8D94A3" name="C"/></Fill>
+                            </TextStylePaint>
+                            <TextValueRun styleId="0:175" text="" name="Pieces">
+                                <DataBindContext sourcePathIds="0:40-0:64" propertyKey="268"/>
+                            </TextValueRun>
+                            <TextValueRun styleId="0:176" text="" name="Lead">
+                                <DataBindContext sourcePathIds="0:40-0:65" propertyKey="268"/>
+                            </TextValueRun>
+                        </Text>
+                    </LayoutComponent>
+                </LayoutComponent>
+            </LayoutComponent>
+
+            <!-- Recent moves -->
+            <Text wrapValue="wrap" overflowValue="ellipsis" alignValue="center" name="Moves" id="0:34">
+                <LayoutParticipant layoutWidthScaleType="fill" layoutHeightScaleType="hug" name="Moves Layout"/>
+                <TextStylePaint fontSize="14" fontAssetId="0:91" name="Moves Style" id="0:35">
+                    <Fill name="Fill"><SolidColor colorValue="FFAEB4C0" name="C"/></Fill>
+                </TextStylePaint>
+                <TextValueRun styleId="0:35" text="No moves yet" name="Run">
+                    <DataBindContext sourcePathIds="0:40-0:43" propertyKey="268"/>
+                </TextValueRun>
+            </Text>
+
+            <!-- Controls: four equal buttons -->
+            <LayoutComponent clip="false" height="52" styleId="0:101" name="Controls" id="0:100">
+                <LayoutComponentStyle layoutWidthScaleType="fill" layoutHeightScaleType="fixed"
+                                      flexDirectionValue="row" gapHorizontal="10"
+                                      name="Controls Style" id="0:101"/>
+
+                <LayoutComponent clip="true" width="0" height="52" styleId="0:111" name="New Button" id="0:110">
+                    <LayoutComponentStyle layoutWidthScaleType="fill" layoutHeightScaleType="fill"
+                                          layoutAlignmentType="center" cornerRadiusTL="14"
+                                          name="New Button Style" id="0:111"/>
+                    <Fill name="Fill"><SolidColor colorValue="FF5E8C52" name="C"/></Fill>
+                    <Text name="New Label" id="0:112">
+                        <LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="New Label Layout"/>
+                        <TextStylePaint fontSize="15" fontAssetId="0:90" name="Button Style" id="0:113">
+                            <Fill name="Fill"><SolidColor colorValue="FFF4F1EA" name="C"/></Fill>
+                        </TextStylePaint>
+                        <TextValueRun styleId="0:113" text="New game" name="Run"/>
+                    </Text>
+                </LayoutComponent>
+
+                <LayoutComponent clip="true" width="0" height="52" styleId="0:121" name="Undo Button" id="0:120">
+                    <LayoutComponentStyle layoutWidthScaleType="fill" layoutHeightScaleType="fill"
+                                          layoutAlignmentType="center" cornerRadiusTL="14"
+                                          name="Undo Button Style" id="0:121"/>
+                    <Fill name="Fill"><SolidColor colorValue="FF2C313B" name="C"/></Fill>
+                    <Text name="Undo Label" id="0:122">
+                        <LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="Undo Label Layout"/>
+                        <TextStylePaint fontSize="15" fontAssetId="0:90" name="Button Style" id="0:123">
+                            <Fill name="Fill"><SolidColor colorValue="FFF4F1EA" name="C"/></Fill>
+                        </TextStylePaint>
+                        <TextValueRun styleId="0:123" text="Undo" name="Run"/>
+                    </Text>
+                </LayoutComponent>
+
+                <LayoutComponent clip="true" width="0" height="52" styleId="0:131" name="Mode Button" id="0:130">
+                    <LayoutComponentStyle layoutWidthScaleType="fill" layoutHeightScaleType="fill"
+                                          layoutAlignmentType="center" cornerRadiusTL="14"
+                                          name="Mode Button Style" id="0:131"/>
+                    <Fill name="Fill"><SolidColor colorValue="FF2C313B" name="C"/></Fill>
+                    <Text name="Mode Label" id="0:132">
+                        <LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="Mode Label Layout"/>
+                        <TextStylePaint fontSize="15" fontAssetId="0:90" name="Button Style" id="0:133">
+                            <Fill name="Fill"><SolidColor colorValue="FFF4F1EA" name="C"/></Fill>
+                        </TextStylePaint>
+                        <TextValueRun styleId="0:133" text="1 Player" name="Run">
+                            <DataBindContext sourcePathIds="0:40-0:44" propertyKey="268"/>
+                        </TextValueRun>
+                    </Text>
+                </LayoutComponent>
+
+                <LayoutComponent clip="true" width="0" height="52" styleId="0:141" name="Level Button" id="0:140">
+                    <LayoutComponentStyle layoutWidthScaleType="fill" layoutHeightScaleType="fill"
+                                          layoutAlignmentType="center" cornerRadiusTL="14"
+                                          name="Level Button Style" id="0:141"/>
+                    <Fill name="Fill"><SolidColor colorValue="FF2C313B" name="C"/></Fill>
+                    <Text name="Level Label" id="0:142">
+                        <LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="Level Label Layout"/>
+                        <TextStylePaint fontSize="15" fontAssetId="0:90" name="Button Style" id="0:143">
+                            <Fill name="Fill"><SolidColor colorValue="FFF4F1EA" name="C"/></Fill>
+                        </TextStylePaint>
+                        <TextValueRun styleId="0:143" text="Medium" name="Run">
+                            <DataBindContext sourcePathIds="0:40-0:45" propertyKey="268"/>
+                        </TextValueRun>
+                    </Text>
+                </LayoutComponent>
+            </LayoutComponent>
+        </LayoutComponent>
+
+        <StateMachine name="Game" id="0:7">
+            <StateMachineListenerSingle targetId="0:110" listenerTypeValue="click" name="New Game Tap" id="0:150">
+                <ListenerViewModelChange>
+                    <BindablePropertyTrigger propertyValue="1">
+                        <DataBindContext sourcePathIds="0:40-0:49" propertyKey="686" direction="true"/>
+                    </BindablePropertyTrigger>
+                </ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:120" listenerTypeValue="click" name="Undo Tap" id="0:151">
+                <ListenerViewModelChange>
+                    <BindablePropertyTrigger propertyValue="1">
+                        <DataBindContext sourcePathIds="0:40-0:50" propertyKey="686" direction="true"/>
+                    </BindablePropertyTrigger>
+                </ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:130" listenerTypeValue="click" name="Mode Tap" id="0:152">
+                <ListenerViewModelChange>
+                    <BindablePropertyTrigger propertyValue="1">
+                        <DataBindContext sourcePathIds="0:40-0:51" propertyKey="686" direction="true"/>
+                    </BindablePropertyTrigger>
+                </ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:140" listenerTypeValue="click" name="Level Tap" id="0:153">
+                <ListenerViewModelChange>
+                    <BindablePropertyTrigger propertyValue="1">
+                        <DataBindContext sourcePathIds="0:40-0:52" propertyKey="686" direction="true"/>
+                    </BindablePropertyTrigger>
+                </ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineLayer name="Main" id="0:8">
+                <AnyState x="200" y="-120"/>
+                <ExitState x="400" y="-120"/>
+                <EntryState/>
+            </StateMachineLayer>
+        </StateMachine>
+    </Artboard>
+
+    <!-- The app reads and writes these by name through the Rive runtime. -->
+    <ViewModel defaultInstanceId="0:60" name="Chess" id="0:40">
+        <ViewModelPropertyString name="status" id="0:41"/>
+        <ViewModelPropertyString name="moves" id="0:42"/>
+        <ViewModelPropertyString name="recentMoves" id="0:43"/>
+        <ViewModelPropertyString name="mode" id="0:44"/>
+        <ViewModelPropertyString name="level" id="0:45"/>
+        <ViewModelPropertyString name="result" id="0:46"/>
+        <ViewModelPropertyString name="fen" id="0:47"/>
+        <ViewModelPropertyBoolean name="gameOver" id="0:48"/>
+        <ViewModelPropertyTrigger name="newGame" id="0:49"/>
+        <ViewModelPropertyTrigger name="undo" id="0:50"/>
+        <ViewModelPropertyTrigger name="toggleMode" id="0:51"/>
+        <ViewModelPropertyTrigger name="toggleLevel" id="0:52"/>
+        <ViewModelPropertyString name="caption" id="0:53"/>
+        <ViewModelPropertyBoolean name="thinking" id="0:54"/>
+        <ViewModelPropertyString name="startFen" id="0:55"/>
+        <ViewModelPropertyString name="blackName" id="0:56"/>
+        <ViewModelPropertyString name="blackCaptured" id="0:57"/>
+        <ViewModelPropertyString name="blackLead" id="0:58"/>
+        <ViewModelPropertyString name="whiteName" id="0:59"/>
+        <ViewModelPropertyString name="whiteCaptured" id="0:64"/>
+        <ViewModelPropertyString name="whiteLead" id="0:65"/>
+        <ViewModelPropertyColor name="statusColor" id="0:66"/>
+        <ViewModelInstance exports="true" name="Game" id="0:60">
+            <ViewModelInstanceString propertyValue="Your move" viewModelPropertyId="0:41"/>
+            <ViewModelInstanceString propertyValue="" viewModelPropertyId="0:42"/>
+            <ViewModelInstanceString propertyValue="No moves yet" viewModelPropertyId="0:43"/>
+            <ViewModelInstanceString propertyValue="1 Player" viewModelPropertyId="0:44"/>
+            <ViewModelInstanceString propertyValue="Medium" viewModelPropertyId="0:45"/>
+            <ViewModelInstanceString propertyValue="" viewModelPropertyId="0:46"/>
+            <ViewModelInstanceString propertyValue="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1" viewModelPropertyId="0:47"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:48"/>
+            <ViewModelInstanceTrigger viewModelPropertyId="0:49"/>
+            <ViewModelInstanceTrigger viewModelPropertyId="0:50"/>
+            <ViewModelInstanceTrigger viewModelPropertyId="0:51"/>
+            <ViewModelInstanceTrigger viewModelPropertyId="0:52"/>
+            <ViewModelInstanceString propertyValue="vs Computer · Medium" viewModelPropertyId="0:53"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:54"/>
+            <ViewModelInstanceString propertyValue="" viewModelPropertyId="0:55"/>
+            <ViewModelInstanceString propertyValue="Computer" viewModelPropertyId="0:56"/>
+            <ViewModelInstanceString propertyValue="" viewModelPropertyId="0:57"/>
+            <ViewModelInstanceString propertyValue="" viewModelPropertyId="0:58"/>
+            <ViewModelInstanceString propertyValue="You" viewModelPropertyId="0:59"/>
+            <ViewModelInstanceString propertyValue="" viewModelPropertyId="0:64"/>
+            <ViewModelInstanceString propertyValue="" viewModelPropertyId="0:65"/>
+            <ViewModelInstanceColor propertyValue="FF22262E" viewModelPropertyId="0:66"/>
+        </ViewModelInstance>
+    </ViewModel>
+
+    <FontAsset file="fonts/Inter-SemiBold.otf" name="Inter-SemiBold" id="0:90"/>
+    <FontAsset file="fonts/Inter-Regular.otf" name="Inter-Regular" id="0:91"/>
+    <FontAsset file="fonts/ChessPieces.ttf" name="ChessPieces" id="0:92"/>
+
+    <!-- The engine module is declared first so Board can require it. -->
+    <ScriptAsset file="ChessEngine.luau" isModule="true" name="ChessEngine" id="0:80"/>
+    <ScriptAsset file="Board.luau" name="Board" id="0:81"/>
+    <ScriptAsset file="ChessEngine_test.luau" name="ChessEngine_test" id="0:82"/>
+</Rive>
