@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>eBay AI Assistant</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="logo">e</span> eBay AI Assistant</div>
+    <div id="conn" class="pill">…</div>
+  </header>
+
+  <nav class="tabs">
+    <button data-view="new" class="active">📸 새 상품</button>
+    <button data-view="drafts">🗂 내 초안</button>
+    <button data-view="settings">⚙️ 설정</button>
+  </nav>
+
+  <main>
+    <!-- 새 상품 -->
+    <section id="view-new" class="view active">
+      <div class="card">
+        <h2>1. 상품 사진</h2>
+        <p class="muted">정면·후면·라벨/모델번호·하자 부위를 찍으면 정확도가 올라갑니다. (최대 12장)</p>
+        <div id="thumbs" class="thumbs"></div>
+        <div class="row">
+          <label class="btn">📷 촬영<input id="camera" type="file" accept="image/*" capture="environment" multiple hidden /></label>
+          <label class="btn ghost">🖼 앨범에서 선택<input id="gallery" type="file" accept="image/*" multiple hidden /></label>
+        </div>
+      </div>
+      <div class="card">
+        <h2>2. 메모 (선택)</h2>
+        <textarea id="notes" rows="3" placeholder="예: 2년 사용, 박스·충전기 포함, 왼쪽 모서리에 작은 흠집. 한국어로 써도 됩니다."></textarea>
+      </div>
+      <button id="generate" class="btn primary big" disabled>✨ AI로 판매글 만들기</button>
+      <div id="progress" class="progress hidden"></div>
+    </section>
+
+    <!-- 초안 편집 -->
+    <section id="view-edit" class="view">
+      <div class="row between">
+        <button class="btn ghost" id="back">← 목록</button>
+        <span id="edit-status" class="pill"></span>
+      </div>
+      <div id="edit-warnings"></div>
+      <div class="card">
+        <div id="edit-photos" class="thumbs"></div>
+        <div id="ai-meta" class="muted small"></div>
+      </div>
+
+      <div class="card">
+        <label>제목 <span id="title-count" class="muted small"></span></label>
+        <input id="f-title" maxlength="80" />
+
+        <label>카테고리</label>
+        <div class="row">
+          <select id="f-category"></select>
+          <button class="btn ghost small" id="cat-search">검색</button>
+        </div>
+        <div id="missing" class="hint warn hidden"></div>
+
+        <div class="grid2">
+          <div>
+            <label>상태 (Condition)</label>
+            <select id="f-condition"></select>
+          </div>
+          <div>
+            <label>수량</label>
+            <input id="f-quantity" type="number" min="1" step="1" />
+          </div>
+        </div>
+        <label>상태 설명</label>
+        <input id="f-condDesc" placeholder="Minor scratches on the back…" />
+
+        <div class="grid2">
+          <div><label>브랜드</label><input id="f-brand" /></div>
+          <div><label>모델/MPN</label><input id="f-mpn" /></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>💰 가격</h3>
+        <div class="row">
+          <input id="f-price" type="number" min="0" step="0.01" class="price" />
+          <span id="currency" class="muted"></span>
+          <label class="check"><input id="f-bestOffer" type="checkbox" /> 가격 제안 허용</label>
+        </div>
+        <p id="price-reason" class="muted small"></p>
+        <div id="comps"></div>
+      </div>
+
+      <div class="card">
+        <h3>🏷 상세 항목 (Item specifics)</h3>
+        <table class="aspects"><tbody id="aspects"></tbody></table>
+        <button class="btn ghost small" id="add-aspect">+ 항목 추가</button>
+      </div>
+
+      <div class="card">
+        <div class="row between">
+          <h3>📝 설명</h3>
+          <button class="btn ghost small" id="toggle-preview">미리보기</button>
+        </div>
+        <textarea id="f-desc" rows="10"></textarea>
+        <div id="desc-preview" class="preview hidden"></div>
+      </div>
+
+      <div class="card" id="checklist-card">
+        <h3>✅ 등록 전 확인</h3>
+        <div id="checklist"></div>
+      </div>
+
+      <div id="edit-error" class="hint error hidden"></div>
+      <div id="edit-result" class="hint ok hidden"></div>
+
+      <div class="actions">
+        <button class="btn ghost" id="save">💾 저장</button>
+        <button class="btn ghost" id="refine">🔄 AI 다시 다듬기</button>
+        <button class="btn ghost" id="offer-only">eBay 임시저장</button>
+        <button class="btn primary" id="publish">🚀 eBay에 등록</button>
+      </div>
+      <button class="btn danger small" id="delete">초안 삭제</button>
+    </section>
+
+    <!-- 초안 목록 -->
+    <section id="view-drafts" class="view">
+      <div id="draft-list" class="list"></div>
+    </section>
+
+    <!-- 설정 -->
+    <section id="view-settings" class="view">
+      <div class="card">
+        <h2>eBay 계정 연결</h2>
+        <div id="env-info" class="muted"></div>
+        <div class="row">
+          <a class="btn primary" href="/auth/ebay/login" id="connect">🔗 eBay 연결</a>
+          <button class="btn ghost" id="disconnect">연결 해제</button>
+        </div>
+        <details>
+          <summary>로그인 후 localhost로 돌아오지 않나요?</summary>
+          <p class="muted small">eBay 로그인 후 이동한 페이지의 전체 주소(URL)를 복사해 붙여넣으세요. 주소에 <code>code=</code>가 들어있습니다.</p>
+          <div class="row">
+            <input id="manual-code" placeholder="https://…?code=v%5E1.1%23…&state=…" />
+            <button class="btn small" id="manual-submit">연결</button>
+          </div>
+        </details>
+      </div>
+
+      <div class="card">
+        <div class="row between">
+          <h2>판매 정책 · 위치</h2>
+          <button class="btn ghost small" id="reload-setup">새로고침</button>
+        </div>
+        <p class="muted small">eBay Seller Hub에서 만든 배송/결제/반품 정책 중 기본값을 선택하세요.</p>
+        <div id="setup-errors"></div>
+        <label>배송 정책</label><select id="s-fulfillment"></select>
+        <label>결제 정책</label><select id="s-payment"></select>
+        <label>반품 정책</label><select id="s-return"></select>
+        <label>상품 위치 (Inventory location)</label><select id="s-location"></select>
+        <div class="grid2">
+          <div><label>기본 수량</label><input id="s-qty" type="number" min="1" /></div>
+          <div><label class="check" style="margin-top:2rem"><input id="s-bestOffer" type="checkbox" /> 가격 제안 기본 허용</label></div>
+        </div>
+        <button class="btn primary" id="save-settings">설정 저장</button>
+        <button class="btn ghost small" id="opt-in">비즈니스 정책 사용 신청 (정책이 안 보일 때)</button>
+      </div>
+
+      <div class="card">
+        <h2>상품 위치 만들기</h2>
+        <div class="grid2">
+          <div><label>키 (영문)</label><input id="loc-key" placeholder="home" /></div>
+          <div><label>이름</label><input id="loc-name" placeholder="Home" /></div>
+          <div><label>도시</label><input id="loc-city" placeholder="Sydney" /></div>
+          <div><label>주/State</label><input id="loc-state" placeholder="NSW" /></div>
+          <div><label>우편번호</label><input id="loc-postal" placeholder="2000" /></div>
+          <div><label>국가 코드</label><input id="loc-country" placeholder="AU" maxlength="2" /></div>
+        </div>
+        <button class="btn" id="create-location">위치 만들기</button>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/app.js" type="module"></script>
+</body>
+</html>
