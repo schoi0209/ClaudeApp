@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan to Drawings · SunnyApps</title>
+<meta name="description" content="평면도 한 장으로 분해 액소, 단면, 겨울 일조, 그림자, 동선, 존, 포셰와 A3 도면판을 만듭니다. Turn one floor plan into seven drawings and an A3 sheet, in your browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/plan-to-drawings/style.css">
+<script type="module" src="assets/plan-to-drawings/app.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="./"><b>Plan to Drawings</b><span>SunnyApps</span></a>
+  <nav class="views" role="tablist">
+    <button role="tab" id="tab-edit" aria-controls="edit" aria-selected="true" data-i="viewPlan"></button>
+    <button role="tab" id="tab-out" aria-controls="out" aria-selected="false" data-i="viewOut"></button>
+  </nav>
+  <div class="file">
+    <button id="open" data-i="open"></button><button id="save" data-i="save"></button><button id="lang" aria-label="Language">EN</button>
+  </div>
+</header>
+<input type="file" id="pick" accept="image/png,image/jpeg,image/webp,application/pdf" hidden>
+<input type="file" id="pick-json" accept="application/json,.json" hidden>
+
+<main id="edit" role="tabpanel" aria-labelledby="tab-edit">
+  <section class="stage">
+    <div class="tools" id="tools" role="toolbar"></div>
+    <div class="board" id="board">
+      <svg id="svg" tabindex="0" aria-label="Plan editor"></svg>
+      <div class="start" id="start">
+        <h1 data-i="heroT"></h1>
+        <p data-i="heroP"></p>
+        <div class="row"><button class="primary" id="upload" data-i="upload"></button><button id="sample" data-i="sample"></button></div>
+        <small data-i="privacy"></small>
+      </div>
+      <p class="hint" id="hint" aria-live="polite"></p>
+    </div>
+  </section>
+  <aside class="side" id="side">
+    <section id="sel" hidden></section>
+    <section class="step" id="st-scale"><h2><i></i><span data-i="scaleT"></span><output id="scale-o"></output></h2>
+      <div class="row"><button id="b-scale" data-i="scaleB"></button></div>
+      <div class="row" id="ratio" hidden><label><span data-i="ratio"></span> 1 : <input id="ratio-v" type="number" min="10" max="1000" step="1" inputmode="numeric"></label><button id="ratio-b" data-i="apply"></button></div>
+      <form class="row" id="scale-f" hidden><label><span data-i="scaleLen"></span> <input id="scale-v" type="number" min="0.1" step="0.01" inputmode="decimal" required> m</label><button class="primary" data-i="apply"></button></form>
+    </section>
+    <section class="step" id="st-north"><h2><i></i><span data-i="northT"></span><output id="north-o"></output></h2>
+      <div class="row"><button id="b-north" data-i="northB"></button><label><input id="north-v" type="number" min="-180" max="360" step="0.1" aria-label="North, degrees"> °</label></div>
+    </section>
+    <section class="step" id="st-walls"><h2><i></i><span data-i="wallsT"></span><output id="walls-o"></output></h2>
+      <div class="row"><button id="b-trace" data-i="traceB"></button><label class="grow"><span data-i="dark"></span><input id="dark" type="range" min="40" max="200" value="110"></label></div>
+      <details id="ai"><summary data-i="aiT"></summary>
+        <p data-i="aiP"></p>
+        <label class="col"><span data-i="aiKey"></span><input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…"></label>
+        <div class="row"><button id="b-ai" data-i="aiB"></button></div>
+      </details>
+      <p class="msg" id="read-msg" aria-live="polite"></p>
+    </section>
+    <section class="step" id="st-rooms"><h2><i></i><span data-i="roomsT"></span><output id="rooms-o"></output></h2><p data-i="roomsP"></p></section>
+    <section class="step" id="st-open"><h2><i></i><span data-i="openT"></span><output id="open-o"></output></h2><p data-i="openP"></p></section>
+    <section><h2><span data-i="infoT"></span></h2>
+      <div class="grid" id="info">
+        <label class="wide"><span data-i="name"></span><input data-m="name" maxlength="60"></label>
+        <label class="wide"><span data-i="sub"></span><input data-m="sub" maxlength="90"></label>
+        <label><span data-i="place"></span><input data-m="city" list="cities" maxlength="60"><datalist id="cities"></datalist></label>
+        <label><span data-i="lat"></span><input data-m="lat" type="number" min="-66" max="66" step="0.01"></label>
+        <label><span data-i="ceiling"></span><input data-m="ceiling" type="number" min="2" max="6" step="0.05"></label>
+        <label><span data-i="ftf"></span><input data-m="floor_to_floor" type="number" min="2.2" max="8" step="0.05"></label>
+        <label><span data-i="sill"></span><input data-m="sill" type="number" min="0" max="2" step="0.05"></label>
+        <label><span data-i="head"></span><input data-m="head" type="number" min="1" max="5" step="0.05"></label>
+        <label><span data-i="storeys"></span><input data-m="storeys" type="number" min="1" max="99" step="1"></label>
+        <label><span data-i="internal"></span><input data-m="internal" type="number" min="0" step="0.1"></label>
+        <label><span data-i="external"></span><input data-m="external" type="number" min="0" step="0.1"></label>
+      </div>
+    </section>
+    <div class="go"><button class="primary" id="go" data-i="go"></button><p class="msg" id="go-msg" aria-live="polite"></p></div>
+  </aside>
+</main>
+
+<main id="out" role="tabpanel" aria-labelledby="tab-out" hidden>
+  <div class="bar"><div><h1 id="out-name"></h1><p id="out-sub"></p></div>
+    <div class="row"><button class="primary" id="d-pdf" data-i="dPdf"></button><button id="d-png" data-i="dPng"></button><button id="d-zip" data-i="dZip"></button></div></div>
+  <p class="msg" id="out-msg" aria-live="polite"></p>
+  <figure class="sheet" id="sheet"></figure>
+  <p class="note" data-i="assume"></p>
+  <details id="str"><summary data-i="strT"></summary><p data-i="strP"></p><div id="str-f"></div><button id="str-auto" data-i="strAuto"></button></details>
+  <div class="cards" id="cards"></div>
+</main>
+<footer>Made by <a href="https://github.com/schoi0209">Sunny Apps</a></footer>
+<dialog id="big"><button id="big-x" aria-label="Close">✕</button><div></div></dialog>
+</body>
+</html>
