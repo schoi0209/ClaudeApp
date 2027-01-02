@@ -1,11 +1,11 @@
-// Claude reads the plan image and returns rectangles. Two ways to ask: the visitor's own API key, or the visitor's
-// Claude account when this app runs as a page inside Claude (window.claude).
+// An AI model reads the plan image and returns rectangles: Google Gemini or OpenAI, with the visitor's own API key,
+// straight from this browser.
 import { zoneOf } from './model.js';
 
 const arr = (items) => ({ type: 'array', items }), num = { type: 'number' }, str = { type: 'string' }, bool = { type: 'boolean' };
 const obj = (properties) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
-const maybe = (t) => ({ anyOf: [t, { type: 'null' }] });
-const rect = arr(num);                                            // [x0, y0, x1, y1]
+const maybe = (t) => ({ type: [t.type, 'null'] });
+const rect = arr(num);                                            // four numbers, in the order the prompt gives
 const SCHEMA = obj({
   name: maybe(str), suburb: maybe(str), internal_m2: maybe(num), external_m2: maybe(num), north_deg: maybe(num), ratio: maybe(num),
   rooms: arr(obj({ name: str, rects: arr(rect) })), balcony: arr(rect),
@@ -13,11 +13,11 @@ const SCHEMA = obj({
   kitchen_benches: arr(rect), walls: arr(rect),
   scales: arr(obj({ line: rect, metres: num, basis: str })),
 });
-const PROMPT = (w, h) => `Read this residential floor plan into axis-aligned rectangles.
+const PROMPT = (w, h, grid) => `Read this residential floor plan into axis-aligned rectangles.
 
-Image 1 is the plan, ${w} x ${h} pixels, with pale magenta ruler lines every 100 pixels. The numbers along its top and left edges are pixel coordinates. Image 2, if given, is the same picture without the ruler. Image 3, if given, is the whole page the plan was cut from: use it only for printed text and the north arrow.
+${grid ? `Image 1 is the plan, with pale magenta ruler lines every 50 units. The numbers along its top and left edges are coordinates on a grid that runs from 0 to 1000 across the full width and from 0 to 1000 down the full height.` : `Image 1 is the plan, ${w} x ${h} pixels, with pale magenta ruler lines every 100 pixels. The numbers along its top and left edges are pixel coordinates.`} Image 2, if given, is the same picture without the ruler. Image 3, if given, is the whole page the plan was cut from: use it only for printed text and the north arrow.
 
-Every rectangle is [x0, y0, x1, y1] in image 1 pixels, origin top left, x right, y down. Read positions against the ruler lines.
+${grid ? 'Every rectangle is [ymin, xmin, ymax, xmax] on that 0 to 1000 grid of image 1, origin top left. A line under scales is [y of start, x of start, y of end, x of end] on the same grid.' : 'Every rectangle is [x0, y0, x1, y1] in image 1 pixels, origin top left, x right, y down.'} Read positions against the ruler lines.
 
 - rooms: every room of the home as one or more rectangles that reach the middle of its surrounding walls. Use these English names where they fit: Living / Dining, Kitchen, Master Bedroom, Bedroom 2, Bedroom 3, Bathroom, Ensuite, Robe, Study, Entry, Corridor, Laundry, Powder. Call storage cupboards S1, S2, S3. If rooms are not labelled, tell them by their fittings: bed, bath, basin, sink, hanging rail. The bedroom with the ensuite is the Master Bedroom. Each name once; an L-shaped room is one name with several rectangles. Rooms must not overlap and together they cover the whole inside. Where two rooms are open to each other, let their rectangles touch.
 - balcony: the balcony or terrace floor. It is not a room.
@@ -63,57 +63,93 @@ export function findPlan(image) {
 }
 
 /** Pictures to send, and how to turn their pixels back into the plan image's. max = most pixels that arrive without being shrunk. */
-export function pictures(image, max) {
-  const size = (w, h, m) => { const s = Math.min(3, Math.sqrt(m / (w * h)), 2500 / Math.max(w, h)); return [Math.floor(w * s), Math.floor(h * s)]; };
+export function pictures(image, max, grid) {
+  const size = (w, h, m) => { const s = Math.min(3, Math.sqrt(m / (w * h)), 2048 / Math.max(w, h)); return [Math.floor(w * s), Math.floor(h * s)]; };
   const box = findPlan(image), bw = box[2] - box[0], bh = box[3] - box[1], [w, h] = size(bw, bh, max), [plain, g] = canvas(w, h);
   g.imageSmoothingQuality = 'high'; g.drawImage(image, box[0], box[1], bw, bh, 0, 0, w, h);
   const [ruled, r] = canvas(w, h); r.drawImage(plain, 0, 0);
   r.font = '600 15px sans-serif'; r.textBaseline = 'top';
   const tag = (t, x, y) => { r.fillStyle = 'rgba(255,255,255,.9)'; r.fillRect(x, y, r.measureText(t).width + 4, 16); r.fillStyle = '#B0008A'; r.fillText(t, x + 2, y + 1); };
+  const ticks = (len) => (grid ? Array.from({ length: 19 }, (_, i) => [(i + 1) * 50, (i + 1) * .05 * len]) : Array.from({ length: Math.ceil(len / 100) - 1 }, (_, i) => [(i + 1) * 100, (i + 1) * 100])), X = ticks(w), Y = ticks(h);
   r.strokeStyle = 'rgba(216,0,168,.38)'; r.lineWidth = 1; r.beginPath();
-  for (let x = 100; x < w; x += 100) { r.moveTo(x + .5, 0); r.lineTo(x + .5, h); }
-  for (let y = 100; y < h; y += 100) { r.moveTo(0, y + .5); r.lineTo(w, y + .5); }
+  for (const [, x] of X) { r.moveTo(Math.round(x) + .5, 0); r.lineTo(Math.round(x) + .5, h); }
+  for (const [, y] of Y) { r.moveTo(0, Math.round(y) + .5); r.lineTo(w, Math.round(y) + .5); }
   r.stroke();
-  for (let x = 100; x < w; x += 100) tag(String(x), x + 2, 1);
-  for (let y = 100; y < h; y += 100) tag(String(y), 1, y + 2);
+  for (const [n, x] of X) tag(String(n), x + 2, 1);
+  for (const [n, y] of Y) tag(String(n), 1, y + 2);
   const [pw, ph] = size(image.width, image.height, 1.1e6), [page, p] = canvas(pw, ph); p.imageSmoothingQuality = 'high'; p.drawImage(image, 0, 0, pw, ph);
   return { list: [ruled, plain, page], w, h, back: ([x, y]) => [box[0] + x * bw / w, box[1] + y * bh / h], box };
 }
 
-/** Claude through the page Claude itself is showing: no key, the visitor's own account. null where that is not possible. */
-export async function account() {
-  const c = globalThis.claude;
-  if (!c?.use) return null;
-  const sample = await c.use('sample').catch(() => null), caps = sample && await sample.limits().catch(() => null);
-  if (!caps?.images) return null;
-  return {
-    max: 1.15e6,
-    async ask(pics, signal, onText) {
-      const images = await Promise.all(pics.list.slice(0, caps.images.maxCount).map((p) => new Promise((ok) => { p.toBlob(ok, 'image/png'); })));
-      return sample.json(`${PROMPT(pics.w, pics.h)}\n\nReply with only one compact JSON object, no line breaks or spaces, that fits this JSON Schema:\n${JSON.stringify(SCHEMA)}`, { images, modelTier: 'complex', signal, onText: ({ text }) => onText(text) });
-    },
-  };
+/** Reads a server-sent event stream, one parsed JSON message at a time. */
+async function* events(body) {
+  const r = body.pipeThrough(new TextDecoderStream()).getReader(); let buf = '';
+  for (;;) {
+    const { value, done } = await r.read(); buf += value || '';
+    const rows = buf.split(/\r?\n/); buf = done ? '' : rows.pop();
+    for (const l of rows) if (l.startsWith('data:')) { const d = l.slice(5).trim(); if (d && d !== '[DONE]') yield JSON.parse(d); }
+    if (done) return;
+  }
 }
-export const withKey = (key) => ({
-  max: 3.4e6,
-  async ask(pics, signal, onText) {
-    const { Anthropic } = await import('./vendor/anthropic.js'), client = new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true });
-    const stream = client.beta.messages.stream({
-      model: 'claude-opus-5-6', max_tokens: 64000, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
-      output_config: { effort: 'high', format: { type: 'json_schema', schema: SCHEMA } },
-      messages: [{ role: 'user', content: [...pics.list.map((p) => ({ type: 'image', source: { type: 'base64', media_type: 'image/png', data: p.toDataURL('image/png').split(',')[1] } })), { type: 'text', text: PROMPT(pics.w, pics.h) }] }],
-    }, { signal });
-    stream.on('text', (_, all) => onText(all));
-    const res = await stream.finalMessage();
-    if (res.stop_reason !== 'end_turn') throw Object.assign(new Error(res.stop_reason), { stop: res.stop_reason });
-    return JSON.parse(res.content.filter((b) => b.type === 'text').at(-1)?.text);
-  },
+async function post(url, headers, body, signal) {
+  let res;
+  try { res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body), signal, referrerPolicy: 'strict-origin-when-cross-origin' }); } catch (e) { throw signal?.aborted ? e : Object.assign(new Error(e.message), { kind: 'net' }); }
+  if (res.ok) return res;
+  const e = (await res.json().catch(() => null))?.error || {}, m = String(e.message || res.status), code = String(e.code || '') + String(e.status || '') + JSON.stringify(e.details || '');
+  const kind = res.status === 404 || /model_not_found/.test(code) ? 'model' : res.status === 401 || res.status === 403 || /API_KEY_INVALID|api key not valid|blocked/i.test(code + m) ? 'key' : /insufficient_quota|billing_hard_limit/i.test(code) ? 'credit' : res.status === 429 ? 'limit' : res.status >= 500 ? 'busy' : res.status === 400 ? 'request' : 'other';
+  throw Object.assign(new Error(m), { kind, status: res.status });
+}
+const b64 = (c) => c.toDataURL('image/png').split(',')[1];
+/** Runs f with each model until one that this key can use. Limits and load are counted per model, so those move on too. */
+async function firstOf(models, f) { for (const [i, m] of models.entries()) try { return await f(m); } catch (e) { if (!['model', 'limit', 'busy'].includes(e.kind) || i === models.length - 1) throw e; } }
+
+const google = (key) => ({
+  max: 2.3e6, norm: true,                                          // Gemini places things on a 0 to 1000 grid, y first
+  ask: (pics, signal, onText) => firstOf(['gemini-4-hydrogen', 'gemini-3.8-flash'], async (model) => {
+    const ask = (schema) => post(`https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`, { 'x-goog-api-key': key }, {
+      contents: [{ role: 'user', parts: [...pics.list.map((p) => ({ inlineData: { mimeType: 'image/png', data: b64(p) } })), { text: PROMPT(pics.w, pics.h, true) + (schema ? '' : `\n\nReply with only one JSON object that fits this JSON Schema:\n${JSON.stringify(SCHEMA)}`) }] }],
+      generationConfig: { maxOutputTokens: 65536, mediaResolution: 'MEDIA_RESOLUTION_HIGH', thinkingConfig: { thinkingLevel: 'high' }, responseMimeType: 'application/json', ...(schema && { responseJsonSchema: SCHEMA }) },
+    }, signal);
+    const res = await ask(true).catch((e) => { if (e.kind !== 'request') throw e; return ask(false); });
+    let text = '', end = null;
+    for await (const v of events(res.body)) {
+      if (v.error) throw Object.assign(new Error(v.error.message), { kind: v.error.code === 429 ? 'limit' : 'busy' });
+      if (v.promptFeedback?.blockReason) throw new Error(v.promptFeedback.blockReason);
+      const c = v.candidates?.[0];
+      for (const p of c?.content?.parts || []) if (p.text && !p.thought) onText(text += p.text);
+      end = c?.finishReason || end;
+    }
+    if (end !== 'STOP') throw new Error(`finish: ${end}`);
+    return JSON.parse(text);
+  }),
 });
 
+const openai = (key) => ({
+  max: 2.3e6,
+  ask: (pics, signal, onText) => firstOf(['gpt-6.3-astra', 'gpt-6.2-sol'], async (model) => {
+    const res = await post('https://api.openai.com/v1/responses', { authorization: `Bearer ${key}` }, {
+      model, stream: true, store: false, max_output_tokens: 64000, reasoning: { effort: 'high' },
+      text: { format: { type: 'json_schema', name: 'floor_plan', strict: true, schema: SCHEMA } },
+      input: [{ role: 'user', content: [...pics.list.map((p) => ({ type: 'input_image', detail: 'high', image_url: `data:image/png;base64,${b64(p)}` })), { type: 'input_text', text: PROMPT(pics.w, pics.h) }] }],
+    }, signal);
+    let text = '', done = false;
+    for await (const v of events(res.body)) {
+      if (v.type === 'response.output_text.delta') onText(text += v.delta);
+      else if (v.type === 'response.completed') done = true;
+      else if (/^(error|response\.(failed|incomplete|refusal\.done))$/.test(v.type)) { const e = v.response?.error || v.error || v; throw Object.assign(new Error(e.message || v.response?.incomplete_details?.reason || v.type), { kind: /quota|billing/.test(e.code) ? 'credit' : /rate_limit/.test(e.code) ? 'limit' : 'other' }); }
+    }
+    if (!done) throw Object.assign(new Error('connection closed early'), { kind: 'net' });
+    return JSON.parse(text);
+  }),
+});
+export const PROVIDERS = { google, openai };
+
 export async function readPlan(image, via, { signal, onText = () => {} } = {}) {
-  const pics = pictures(image, via.max);
-  return tidy(await via.ask(pics, signal, onText), pics);
+  const pics = pictures(image, via.max, via.norm), a = await via.ask(pics, signal, onText);
+  return tidy(via.norm ? fromGrid(a, pics) : a, pics);
 }
+/** [y0, x0, y1, x1] on a 0 to 1000 grid to [x0, y0, x1, y1] in picture pixels, for every rectangle in a reply. */
+export const fromGrid = (a, { w, h }) => JSON.parse(JSON.stringify(a), (_, v) => (Array.isArray(v) && v.length === 4 && v.every(Number.isFinite) ? [v[1] * w / 1000, v[0] * h / 1000, v[3] * w / 1000, v[2] * h / 1000] : v));
 
 /** Checks the reply and turns it into rectangles on the plan image. Nothing in a reply is trusted to be there. */
 export function tidy(a, pics) {
