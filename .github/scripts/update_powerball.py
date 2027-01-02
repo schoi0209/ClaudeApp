@@ -51,6 +51,9 @@ ALSO_FILES = ["powerball-au-classic.html"]
 SOURCES = [
     ("powerball.net", "https://www.powerball.net/australia/results"),
     ("national-lottery", "https://australia.national-lottery.com/powerball/results"),
+    # Run by a different company from the two above, so it is still reachable
+    # when they stop answering GitHub's runners (as they did from 25 Dec 2026).
+    ("lotteryextreme", "https://www.lotteryextreme.com/australia/powerball-results"),
 ]
 
 # A normal browser identity. No Accept-Encoding header on purpose: the server
@@ -204,6 +207,9 @@ DATE_RE = re.compile(r"\b(\d{1,2})\s+" + MONTH_RE + r"\b(?:\s+(20\d{2}))?", re.I
 MARK_RE = re.compile(r"\s*Draw\s+(\d{3,5})\b", re.I)
 BEFORE_RE = re.compile(
     r"Draw\s+(\d{3,5})\s*[-–]?\s*(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*\s*,?\s*$", re.I)
+# lotteryextreme: "Thu, Dec 31, 2026 (31/12/2026) - Draw 1598 2 10 14 21 26 31 32 11 Detailed"
+NUMDATE_RE = re.compile(
+    r"\((\d{1,2})/(\d{1,2})/(20\d{2})\)\s*[-–]?\s*Draw\s+(\d{3,5})\b", re.I)
 TOKEN_RE = re.compile(r"\s*(\$?\d[\d,.]*|[^\s\d]+)")
 # After the balls: optional "Draw N", optional winner count, optional "Jackpot:",
 # then the dollar amount. powerball.net: "... 2 Draw 1591 1,123,930 $40,000,000";
@@ -249,6 +255,7 @@ def parse_draws(text, today, jackpots=None):
         national-lottery: "Draw 1591 Thursday 12 November 2 7 11 13 25 27 31 2 View"
         powerball.net top: "Thursday, 19 November 2026 Draw 1592 3 4 9 16 21 32 35 16"
         powerball.net list: "Thursday, 12 November 2026 2 7 11 13 25 27 31 2 Draw 1591"
+        lotteryextreme: "Thu, Dec 31, 2026 (31/12/2026) - Draw 1598 2 10 14 21 26 31 32 11"
     Exactly 8 numbers are required; anything else after the date is ignored.
     A date printed without a year gets the year that puts it nearest today.
     If a jackpots dict is passed, {draw_no: dollars} is filled in for draws whose
@@ -256,6 +263,32 @@ def parse_draws(text, today, jackpots=None):
     """
     text = re.sub(r"[·•|]", " ", text)   # middots, bullets, bars as separators
     draws = {}
+
+    def keep(draw_no, date, nums, end):
+        mains, pb = nums[:N_MAIN], nums[N_MAIN]
+        if any(not (MAIN_MIN <= x <= MAIN_MAX) for x in mains):
+            return
+        if len(set(mains)) != N_MAIN or not (PB_MIN <= pb <= PB_MAX):
+            return
+        draws.setdefault(draw_no, (date, sorted(mains), pb))
+        if jackpots is not None:
+            jm = JP_RE.match(text, end)
+            if jm:
+                amount = int(float(jm.group(1).replace(",", "")))
+                if JP_MIN <= amount <= JP_MAX:
+                    jackpots.setdefault(draw_no, amount)
+
+    # Numeric dates with the draw number right after them (lotteryextreme).
+    for nm in NUMDATE_RE.finditer(text):
+        nums, end = _read_run(text, nm.end())
+        if len(nums) != N_MAIN + 1:
+            continue
+        try:
+            date = dt.date(int(nm.group(3)), int(nm.group(2)), int(nm.group(1)))
+        except ValueError:
+            continue
+        keep(int(nm.group(4)), date, nums, end)
+
     for dm in DATE_RE.finditer(text):
         month = MONTHS[dm.group(2)[:3].lower()]
         day = int(dm.group(1))
@@ -288,18 +321,7 @@ def parse_draws(text, today, jackpots=None):
             if date is None:
                 continue
 
-        mains, pb = nums[:N_MAIN], nums[N_MAIN]
-        if any(not (MAIN_MIN <= x <= MAIN_MAX) for x in mains):
-            continue
-        if len(set(mains)) != N_MAIN or not (PB_MIN <= pb <= PB_MAX):
-            continue
-        draws.setdefault(draw_no, (date, sorted(mains), pb))
-        if jackpots is not None:
-            jm = JP_RE.match(text, end)
-            if jm:
-                amount = int(float(jm.group(1).replace(",", "")))
-                if JP_MIN <= amount <= JP_MAX:
-                    jackpots.setdefault(draw_no, amount)
+        keep(draw_no, date, nums, end)
     return draws
 
 
