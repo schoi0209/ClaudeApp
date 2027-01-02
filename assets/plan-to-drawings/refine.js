@@ -1,4 +1,4 @@
-// Claude says what each thing is, to within a few pixels. This lines it up with what is actually drawn: solid walls are
+// The AI model says what each thing is, to within a few pixels. This lines it up with what is actually drawn: solid walls are
 // traced from the picture, openings are fitted between wall ends, and room edges are moved into the walls.
 import { traceWalls } from './trace.js';
 
@@ -36,7 +36,7 @@ function fit(a, img, mpp) {
   for (let i = 0; i < lum.length; i++) lum[i] = .3 * img.data[i * 4] + .59 * img.data[i * 4 + 1] + .11 * img.data[i * 4 + 2];
   const openings = [...a.windows, ...a.doors].map((o) => o.rect), inside = (p, r, e) => p[0] > r[0] - e && p[0] < r[2] + e && p[1] > r[1] - e && p[1] < r[3] + e;
 
-  // solid walls: the darkness that finds most of the walls Claude saw
+  // solid walls: the darkness that finds most of the walls the model saw
   const pts = a.walls.flatMap((r) => { const flat = r[2] - r[0] > r[3] - r[1], n = Math.max(2, Math.ceil((flat ? r[2] - r[0] : r[3] - r[1]) * mpp / .1)); return Array.from({ length: n }, (_, i) => { const t = (i + .5) / n; return flat ? [r[0] + t * (r[2] - r[0]), (r[1] + r[3]) / 2] : [(r[0] + r[2]) / 2, r[1] + t * (r[3] - r[1])]; }); }).filter((p) => !openings.some((o) => inside(p, o, .1 * m)));
   let solid = [], got = 0;
   for (const dark of [110, 160, 200]) {
@@ -47,7 +47,7 @@ function fit(a, img, mpp) {
   }
   if (got < .25) solid = [];
 
-  // walls drawn as outlines or too thin to trace: keep Claude's, moved onto the nearest ink
+  // walls drawn as outlines or too thin to trace: keep the model's, moved onto the nearest ink
   const ink = (x, y) => { const X = Math.round(x), Y = Math.round(y); return X >= 0 && Y >= 0 && X < img.width && Y < img.height && lum[Y * img.width + X] < 170 ? 1 : 0; };
   const thin = [];
   for (const r of a.walls) {

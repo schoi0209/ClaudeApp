@@ -36,7 +36,7 @@ input:not([type=range]):not([type=checkbox]), select { border: 1px solid var(--l
 .start h1 { font-size: 23px; line-height: 1.35; margin: 0 0 8px; } .start p { margin: 0 0 18px; color: var(--mut); } .start small { display: block; margin-top: 14px; color: var(--mut); }
 .bar-run { display: block; height: 4px; border-radius: 2px; margin: 0 0 18px; background: linear-gradient(90deg, var(--line) 30%, var(--navy) 50%, var(--line) 70%) 0 0 / 300% 100%; animation: run 1.8s linear infinite; } @keyframes run { from { background-position: 100% 0; } to { background-position: 0 0; } }
 @media (prefers-reduced-motion: reduce) { .bar-run { animation: none; } }
-.in-claude .by-key { display: none; } .by-key { display: grid; gap: 8px; } .side .by-key p { margin: 0; }
+.by-key { display: grid; gap: 8px; } .side .by-key p { margin: 0; }
 .board.drag { box-shadow: inset 0 0 0 4px var(--brass); }
 .side { min-height: 0; background: var(--card); border-left: 1px solid var(--line); overflow-y: auto; padding-bottom: 0; display: flex; flex-direction: column; }
 .side section { padding: 14px 16px; border-bottom: 1px solid var(--line); }

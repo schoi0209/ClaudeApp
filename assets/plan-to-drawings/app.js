@@ -4,7 +4,7 @@ import { build, strengths, zoneOf } from './model.js';
 import { DRAW, single, sheet, setMeasure } from './draw.js';
 import { toSVG, toPNG, toPDF } from './render.js';
 import { traceWalls } from './trace.js';
-import { readPlan, withKey, account } from './ai.js';
+import { readPlan, PROVIDERS } from './ai.js';
 import { refine } from './refine.js';
 
 const $ = (s) => document.querySelector(s), NS = 'http://www.w3.org/2000/svg';
@@ -13,7 +13,7 @@ const svg = $('#svg'), CITIES = { Sydney: -33.87, Melbourne: -37.81, Brisbane: -
 const NAMES = ['Living / Dining', 'Kitchen', 'Master Bedroom', 'Bedroom 2', 'Bedroom 3', 'Bedroom 4', 'Bathroom', 'Ensuite', 'Robe', 'Study', 'Entry', 'Corridor', 'Laundry', 'Powder', 'S1', 'S2', 'S3'];
 const COL = { walls: '#1E1C1A', windows: '#2D8FBF', slider: '#17708F', doors: '#D94E27', balcony: '#7FA05A', fixed: '#8E6BAF' }, ZC = { shared: '#E9AC52', private: '#86A0B6', service: '#A79B8C' };
 let lang = 'ko'; try { lang = localStorage.getItem('p2d-lang') || 'ko'; } catch { /* private mode */ }
-let doc = blank(), image = null, claude = null, job = null, started = false, tool = 'select', sel = null, view = { x: 0, y: 0, w: 1600, h: 1100 }, undo = [], redo = [], model = null, pdfPage = null, scaleLine = null;
+let doc = blank(), image = null, job = null, started = false, tool = 'select', sel = null, view = { x: 0, y: 0, w: 1600, h: 1100 }, undo = [], redo = [], model = null, pdfPage = null, scaleLine = null;
 const t = (k, ...a) => { const v = T[lang][k]; return typeof v === 'function' ? v(...a) : v; };
 const msg = (id, text = '', cls = '') => { const e = $(id); e.textContent = text; e.className = 'msg ' + cls; };
 
@@ -46,7 +46,7 @@ function words() {
   document.documentElement.lang = lang;
   document.querySelectorAll('[data-i]').forEach((e) => { e.textContent = t(e.dataset.i); });
   $('#lang').textContent = lang === 'ko' ? 'EN' : '한국어';
-  toolbar(); panel(); hint();
+  toolbar(); panel(); hint(); service();
   if (model && !$('#out').hidden) editor();
 }
 $('#lang').onclick = () => { lang = lang === 'ko' ? 'en' : 'ko'; try { localStorage.setItem('p2d-lang', lang); } catch { /* private mode */ } words(); };
@@ -110,13 +110,7 @@ const board = $('#board');
 board.ondragover = (e) => { e.preventDefault(); board.classList.add('drag'); };
 board.ondragleave = () => board.classList.remove('drag');
 board.ondrop = (e) => { e.preventDefault(); board.classList.remove('drag'); const f = e.dataTransfer.files[0]; if (f) (/\.json$/i.test(f.name) ? openJson : openPlan)(f); };
-async function save(blob, name) {
-  if (claude) {                                                    // inside Claude, files are saved through Claude
-    const d = await globalThis.claude.use('downloads').catch(() => null);
-    if (d) { try { await d.save({ filename: name, data: blob }); } catch (e) { if (e.code !== 'declined') throw e; } return; }
-  }
-  const a = el('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-}
+function save(blob, name) { const a = el('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000); }
 const file = (x) => `${(doc.meta.name || 'plan').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'plan'}-${x}`;
 
 // ---------- editor canvas ----------
@@ -345,21 +339,28 @@ $('#b-trace').onclick = () => {
 $('#dark').onchange = () => { if (image && doc.mpp && doc.walls.length) $('#b-trace').click(); };
 
 // ---------- automatic reading ----------
-const ready = account().then((a) => { claude = a; if (a) document.body.classList.add('in-claude'); });      // inside Claude no key is needed
 const store = (f) => { try { return f(localStorage); } catch { return null; } };
-const via = () => claude || ($('#key').value.trim() ? withKey($('#key').value.trim()) : null);
-$('#key').value = store((l) => l.getItem('p2d-key')) || ''; $('#keep').checked = !!$('#key').value;
-const keepKey = () => store((l) => ($('#keep').checked && $('#key').value.trim() ? l.setItem('p2d-key', $('#key').value.trim()) : l.removeItem('p2d-key')));
+const who = () => $('#who').value, via = () => ($('#key').value.trim() ? PROVIDERS[who()]($('#key').value.trim()) : null);
+const keepKey = () => store((l) => { l.setItem('p2d-ai', who()); if ($('#keep').checked && $('#key').value.trim()) l.setItem('p2d-key-' + who(), $('#key').value.trim()); else l.removeItem('p2d-key-' + who()); });
+/** Each service has its own key, so a key never goes to the other one. */
+function service() {
+  const g = who() === 'google';
+  $('#key').placeholder = g ? 'AI Studio' : 'sk-…';
+  $('#get-key').href = g ? 'https://aistudio.google.com/apikey' : 'https://platform.openai.com/api-keys'; $('#who-p').textContent = t(g ? 'byGoogle' : 'byOpenai');
+}
+const savedKey = () => { const k = store((l) => l.getItem('p2d-key-' + who())) || ''; $('#key').value = k; $('#keep').checked = !!k; };
+store((l) => l.removeItem('p2d-key'));                              // the key of a service this app no longer uses
+$('#who').value = store((l) => l.getItem('p2d-ai')) === 'openai' ? 'openai' : 'google'; savedKey();
+$('#who').onchange = () => { store((l) => l.setItem('p2d-ai', who())); savedKey(); service(); };
 $('#key').onchange = $('#keep').onchange = keepKey;
 
-/** Upload to drawings in one go: Claude reads, the walls are fitted to the picture, then the drawings are made. */
+/** Upload to drawings in one go: the plan is read, the walls are fitted to the picture, then the drawings are made. */
 async function autoRead() {
   job?.abort();
-  if (globalThis.claude) await ready;
   const ask = via();
   if (!ask) { $('#ai').open = true; msg('#read-msg', t('needAuto'), 'bad'); $('#ai').scrollIntoView({ block: 'nearest' }); return; }
   const my = job = new AbortController(), t0 = Date.now(), live = () => job === my; let text = '';
-  const tick = () => { $('#busy-s').textContent = t('busy', (text.match(/"name":"/g) || []).length, Math.round((Date.now() - t0) / 1000)); };
+  const tick = () => { $('#busy-s').textContent = t('busy', (text.match(/"rects":/g) || []).length, Math.round((Date.now() - t0) / 1000)); };
   tick(); const clock = setInterval(tick, 1000); msg('#read-msg'); $('#b-ai').disabled = true; render();
   try {
     const a = await readPlan(image, ask, { signal: my.signal, onText: (s) => { text = s; } });
@@ -381,7 +382,7 @@ async function autoRead() {
     console.error(e); msg('#read-msg', t(why(e)), 'bad'); $('#ai').open = true;
   } finally { clearInterval(clock); if (live() || !job) { job = null; $('#b-ai').disabled = !image; render(); } }
 }
-const why = (e) => ({ not_granted: 'eGrant', rate_limited: 'e429', sampling_disabled: 'eGrant' })[e.code] || (e.status === 401 || e.status === 403 ? 'e401' : e.status === 429 ? 'e429' : e.status === 400 && /credit/i.test(e.message) ? 'eCredit' : e.name === 'APIConnectionError' || /connection/i.test(e.message || '') ? 'eNet' : 'eAi');
+const why = (e) => ({ key: 'e401', limit: 'e429', credit: 'eCredit', net: 'eNet', busy: 'eBusy' })[e.kind] || 'eAi';
 $('#b-ai').onclick = () => { if (!image) return msg('#read-msg', t('needImg'), 'bad'); keepKey(); if (!via()) return msg('#read-msg', t('needKey'), 'bad'); autoRead(); };
 $('#busy-x').onclick = () => { job?.abort(); job = null; $('#b-ai').disabled = false; render(); };
 
