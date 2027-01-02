@@ -36,11 +36,21 @@
         <div class="row"><button class="primary" id="upload" data-i="upload"></button><button id="sample" data-i="sample"></button></div>
         <small data-i="privacy"></small>
       </div>
+      <div class="start" id="busy" role="status" hidden><h1 data-i="busyT"></h1><p id="busy-s"></p><i class="bar-run"></i><button id="busy-x" data-i="stop"></button></div>
       <p class="hint" id="hint" aria-live="polite"></p>
     </div>
   </section>
   <aside class="side" id="side">
     <section id="sel" hidden></section>
+    <section><details id="ai"><summary data-i="aiT"></summary>
+        <p data-i="aiP"></p>
+        <div class="by-key"><p data-i="aiK"></p>
+          <label class="col"><span data-i="aiKey"></span><input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…"></label>
+          <label><input id="keep" type="checkbox"><span data-i="keep"></span></label></div>
+        <div class="row"><button id="b-ai" class="primary" data-i="aiB"></button></div>
+      </details>
+      <p class="msg" id="read-msg" aria-live="polite"></p>
+    </section>
     <section class="step" id="st-scale"><h2><i></i><span data-i="scaleT"></span><output id="scale-o"></output></h2>
       <div class="row"><button id="b-scale" data-i="scaleB"></button></div>
       <div class="row" id="ratio" hidden><label><span data-i="ratio"></span> 1 : <input id="ratio-v" type="number" min="10" max="1000" step="1" inputmode="numeric"></label><button id="ratio-b" data-i="apply"></button></div>
@@ -51,12 +61,7 @@
     </section>
     <section class="step" id="st-walls"><h2><i></i><span data-i="wallsT"></span><output id="walls-o"></output></h2>
       <div class="row"><button id="b-trace" data-i="traceB"></button><label class="grow"><span data-i="dark"></span><input id="dark" type="range" min="40" max="200" value="110"></label></div>
-      <details id="ai"><summary data-i="aiT"></summary>
-        <p data-i="aiP"></p>
-        <label class="col"><span data-i="aiKey"></span><input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…"></label>
-        <div class="row"><button id="b-ai" data-i="aiB"></button></div>
-      </details>
-      <p class="msg" id="read-msg" aria-live="polite"></p>
+      <p class="msg" id="wall-msg" aria-live="polite"></p>
     </section>
     <section class="step" id="st-rooms"><h2><i></i><span data-i="roomsT"></span><output id="rooms-o"></output></h2><p data-i="roomsP"></p></section>
     <section class="step" id="st-open"><h2><i></i><span data-i="openT"></span><output id="open-o"></output></h2><p data-i="openP"></p></section>
