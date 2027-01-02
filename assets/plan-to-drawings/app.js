@@ -4,6 +4,8 @@ import { build, strengths, zoneOf } from './model.js';
 import { DRAW, single, sheet, setMeasure } from './draw.js';
 import { toSVG, toPNG, toPDF } from './render.js';
 import { traceWalls } from './trace.js';
+import { readPlan, withKey, account } from './ai.js';
+import { refine } from './refine.js';
 
 const $ = (s) => document.querySelector(s), NS = 'http://www.w3.org/2000/svg';
 const el = (t, a = {}, ...kids) => { const e = document.createElement(t); for (const [k, v] of Object.entries(a)) k.startsWith('on') ? e.addEventListener(k.slice(2), v) : v === true ? e.setAttribute(k, '') : v !== false && v != null && e.setAttribute(k, v); e.append(...kids); return e; };
@@ -11,7 +13,7 @@ const svg = $('#svg'), CITIES = { Sydney: -33.87, Melbourne: -37.81, Brisbane: -
 const NAMES = ['Living / Dining', 'Kitchen', 'Master Bedroom', 'Bedroom 2', 'Bedroom 3', 'Bedroom 4', 'Bathroom', 'Ensuite', 'Robe', 'Study', 'Entry', 'Corridor', 'Laundry', 'Powder', 'S1', 'S2', 'S3'];
 const COL = { walls: '#1E1C1A', windows: '#2D8FBF', slider: '#17708F', doors: '#D94E27', balcony: '#7FA05A', fixed: '#8E6BAF' }, ZC = { shared: '#E9AC52', private: '#86A0B6', service: '#A79B8C' };
 let lang = 'ko'; try { lang = localStorage.getItem('p2d-lang') || 'ko'; } catch { /* private mode */ }
-let doc = blank(), image = null, started = false, tool = 'select', sel = null, view = { x: 0, y: 0, w: 1600, h: 1100 }, undo = [], redo = [], model = null, pdfPage = null, scaleLine = null;
+let doc = blank(), image = null, claude = null, job = null, started = false, tool = 'select', sel = null, view = { x: 0, y: 0, w: 1600, h: 1100 }, undo = [], redo = [], model = null, pdfPage = null, scaleLine = null;
 const t = (k, ...a) => { const v = T[lang][k]; return typeof v === 'function' ? v(...a) : v; };
 const msg = (id, text = '', cls = '') => { const e = $(id); e.textContent = text; e.className = 'msg ' + cls; };
 
@@ -51,6 +53,7 @@ $('#lang').onclick = () => { lang = lang === 'ko' ? 'en' : 'ko'; try { localStor
 
 // ---------- opening files ----------
 async function start(d, img) {
+  job?.abort();
   doc = d; image = img; started = true; sel = null; undo = []; redo = []; model = null; scaleLine = null;
   $('#scale-f').hidden = true; msg('#read-msg'); msg('#go-msg');
   setTool('select'); show('edit'); fit(); after();
@@ -76,6 +79,7 @@ async function openPlan(file) {
     d.w = cv.width; d.h = cv.height; d.image = cv.toDataURL('image/jpeg', .9); d.paper = scale;
     d.meta.name = file.name.replace(/\.\w+$/, '').replace(/[_-]+/g, ' ').slice(0, 60);
     await start(d, await loadImg(d.image));
+    autoRead();
   } catch (e) { console.error(e); alertHint(t('badFile')); }
 }
 const isRect = (r) => Array.isArray(r) && r.length === 4 && r.every(Number.isFinite);
@@ -106,7 +110,13 @@ const board = $('#board');
 board.ondragover = (e) => { e.preventDefault(); board.classList.add('drag'); };
 board.ondragleave = () => board.classList.remove('drag');
 board.ondrop = (e) => { e.preventDefault(); board.classList.remove('drag'); const f = e.dataTransfer.files[0]; if (f) (/\.json$/i.test(f.name) ? openJson : openPlan)(f); };
-function save(blob, name) { const a = el('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000); }
+async function save(blob, name) {
+  if (claude) {                                                    // inside Claude, files are saved through Claude
+    const d = await globalThis.claude.use('downloads').catch(() => null);
+    if (d) { try { await d.save({ filename: name, data: blob }); } catch (e) { if (e.code !== 'declined') throw e; } return; }
+  }
+  const a = el('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+}
 const file = (x) => `${(doc.meta.name || 'plan').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'plan'}-${x}`;
 
 // ---------- editor canvas ----------
@@ -149,7 +159,7 @@ let temp = null, guide = null;
 function render() {
   const S = (n, a, ...kids) => { const e = document.createElementNS(NS, n); for (const k in a) if (a[k] != null) e.setAttribute(k, a[k]); e.append(...kids); return e; }, u = px(), out = [];
   svg.setAttribute('viewBox', `${view.x} ${view.y} ${view.w} ${view.h}`);
-  $('#start').hidden = started;
+  $('#start').hidden = started; $('#busy').hidden = !job;
   if (!started) { svg.replaceChildren(); return; }
   out.push(S('rect', { x: 0, y: 0, width: doc.w, height: doc.h, fill: '#fff' }));
   if (image) out.push(S('image', { href: doc.image, width: doc.w, height: doc.h, opacity: .75 }));
@@ -275,7 +285,7 @@ addEventListener('keydown', (e) => {
 // ---------- side panel ----------
 function panel() {
   const ok = (id, v) => $(id).classList.toggle('ok', !!v), m = doc.meta;
-  document.querySelectorAll('#side button, #side input').forEach((b) => { b.disabled = !started; });
+  document.querySelectorAll('#side button, #side input').forEach((b) => { b.disabled = b.closest('#ai') ? b.id === 'b-ai' && !!job : !started; });
   const all = [...doc.walls, ...doc.rooms.flatMap((r) => r.rects)], W = all.length && doc.mpp ? [0, 1].map((i) => ((Math.max(...all.map((r) => r[i + 2])) - Math.min(...all.map((r) => r[i]))) * doc.mpp).toFixed(1)) : null;
   ok('#st-scale', doc.mpp); $('#scale-o').textContent = W ? t('wide', ...W) : '';
   ok('#st-north', doc.north != null); $('#north-o').textContent = ''; if (document.activeElement !== $('#north-v')) $('#north-v').value = doc.north ?? '';
@@ -321,38 +331,59 @@ document.querySelectorAll('[data-m]').forEach((i) => i.addEventListener('change'
 $('#north-v').onchange = (e) => { const n = parseFloat(e.target.value); change(() => { doc.north = Number.isFinite(n) ? n : null; }); };
 $('#b-scale').onclick = () => setTool('scale');
 $('#b-north').onclick = () => setTool('north');
-$('#scale-f').onsubmit = (e) => { e.preventDefault(); const v = parseFloat($('#scale-v').value); if (!(v > 0) || !scaleLine) return; const l = Math.hypot(scaleLine[2] - scaleLine[0], scaleLine[3] - scaleLine[1]); scaleLine = null; $('#scale-f').hidden = true; change(() => { doc.mpp = v / l; }); };
-$('#ratio-b').onclick = () => { const n = parseFloat($('#ratio-v').value); if (n >= 10) change(() => { doc.mpp = doc.paper * n; }); };
+$('#scale-f').onsubmit = (e) => { e.preventDefault(); const v = parseFloat($('#scale-v').value); if (!(v > 0) || !scaleLine) return; const l = Math.hypot(scaleLine[2] - scaleLine[0], scaleLine[3] - scaleLine[1]); scaleLine = null; $('#scale-f').hidden = true; change(() => { doc.mpp = v / l; delete doc.auto; }); };
+$('#ratio-b').onclick = () => { const n = parseFloat($('#ratio-v').value); if (n >= 10) change(() => { doc.mpp = doc.paper * n; delete doc.auto; }); };
 
 function pixels() { const c = el('canvas', { width: doc.w, height: doc.h }), g = c.getContext('2d'); g.drawImage(image, 0, 0, doc.w, doc.h); return g.getImageData(0, 0, doc.w, doc.h); }
 $('#b-trace').onclick = () => {
-  if (!image) return msg('#read-msg', t('needImg'), 'bad');
-  if (!doc.mpp) return msg('#read-msg', t('needScale'), 'bad');
+  if (!image) return msg('#wall-msg', t('needImg'), 'bad');
+  if (!doc.mpp) return msg('#wall-msg', t('needScale'), 'bad');
   const w = traceWalls(pixels(), doc.mpp, { dark: +$('#dark').value });
-  if (!w.length) return msg('#read-msg', t('traced0'), 'bad');
-  sel = null; change(() => { doc.walls = w; }); msg('#read-msg', t('traced', w.length), 'good');
+  if (!w.length) return msg('#wall-msg', t('traced0'), 'bad');
+  sel = null; change(() => { doc.walls = w; }); msg('#wall-msg', t('traced', w.length), 'good');
 };
 $('#dark').onchange = () => { if (image && doc.mpp && doc.walls.length) $('#b-trace').click(); };
-$('#b-ai').onclick = async () => {
-  const key = $('#key').value.trim(), b = $('#b-ai'), mine = doc.image;
-  if (!image) return msg('#read-msg', t('needImg'), 'bad');
-  if (!key) return msg('#read-msg', t('needKey'), 'bad');
-  b.disabled = true; msg('#read-msg', t('reading'));
+
+// ---------- automatic reading ----------
+const ready = account().then((a) => { claude = a; if (a) document.body.classList.add('in-claude'); });      // inside Claude no key is needed
+const store = (f) => { try { return f(localStorage); } catch { return null; } };
+const via = () => claude || ($('#key').value.trim() ? withKey($('#key').value.trim()) : null);
+$('#key').value = store((l) => l.getItem('p2d-key')) || ''; $('#keep').checked = !!$('#key').value;
+const keepKey = () => store((l) => ($('#keep').checked && $('#key').value.trim() ? l.setItem('p2d-key', $('#key').value.trim()) : l.removeItem('p2d-key')));
+$('#key').onchange = $('#keep').onchange = keepKey;
+
+/** Upload to drawings in one go: Claude reads, the walls are fitted to the picture, then the drawings are made. */
+async function autoRead() {
+  job?.abort();
+  if (globalThis.claude) await ready;
+  const ask = via();
+  if (!ask) { $('#ai').open = true; msg('#read-msg', t('needAuto'), 'bad'); $('#ai').scrollIntoView({ block: 'nearest' }); return; }
+  const my = job = new AbortController(), t0 = Date.now(), live = () => job === my; let text = '';
+  const tick = () => { $('#busy-s').textContent = t('busy', (text.match(/"name":"/g) || []).length, Math.round((Date.now() - t0) / 1000)); };
+  tick(); const clock = setInterval(tick, 1000); msg('#read-msg'); $('#b-ai').disabled = true; render();
   try {
-    const { readPlan } = await import('./ai.js'), a = await readPlan(image, key);
-    if (doc.image !== mine) return;                              // another plan was opened meanwhile
+    const a = await readPlan(image, ask, { signal: my.signal, onText: (s) => { text = s; } });
+    if (!live()) return;
+    const f = refine(a, pixels(), doc.paper);
     sel = null;
     change(() => {
-      const names = new Map();
-      for (const r of a.rooms) names.has(r.name) ? names.get(r.name).rects.push(...r.rects) : names.set(r.name, r);
-      Object.assign(doc, { walls: a.walls, rooms: [...names.values()], windows: a.windows, doors: a.doors, balcony: a.balcony, fixed: a.fixed });
-      if (a.north != null) doc.north = a.north;
-      if (a.mpp && !doc.mpp) doc.mpp = a.mpp;
-      for (const k of ['name', 'internal', 'external']) if (a.meta[k]) doc.meta[k] = a.meta[k];
+      Object.assign(doc, { walls: f.walls, rooms: f.rooms, windows: f.windows, doors: f.doors, balcony: f.balcony, fixed: f.fixed, strengths: null, trips: undefined });
+      if (f.north != null) doc.north = f.north;
+      if (f.mpp) doc.mpp = f.mpp;
+      for (const k of ['name', 'internal', 'external']) if (f.meta[k]) doc.meta[k] = f.meta[k];
+      if (f.meta.city) { const c = Object.keys(CITIES).find((c) => f.meta.city.toLowerCase().includes(c.toLowerCase())); doc.meta.city = f.meta.city; if (c) doc.meta.lat = CITIES[c]; }
+      doc.auto = { how: f.how, basis: f.basis, rooms: f.rooms.length, walls: f.walls.length };
     });
-    msg('#read-msg', [t('read', doc.rooms.length, doc.walls.length), a.basis ? t('readScale', a.basis) : doc.mpp ? '' : t('readNoScale')].join(' '), 'good');
-  } catch (e) { console.error(e); msg('#read-msg', t(e.status === 401 || e.status === 403 ? 'e401' : e.status === 429 ? 'e429' : e.name === 'APIConnectionError' || /connection/i.test(e.message) ? 'eNet' : 'eAi'), 'bad'); } finally { b.disabled = false; }
-};
+    msg('#read-msg', t('autoDone', doc.auto), f.how === 'door' || !f.how ? 'bad' : 'good');
+    job = null; await make();
+  } catch (e) {
+    if (!live() || my.signal.aborted) return;
+    console.error(e); msg('#read-msg', t(why(e)), 'bad'); $('#ai').open = true;
+  } finally { clearInterval(clock); if (live() || !job) { job = null; $('#b-ai').disabled = !image; render(); } }
+}
+const why = (e) => ({ not_granted: 'eGrant', rate_limited: 'e429', sampling_disabled: 'eGrant' })[e.code] || (e.status === 401 || e.status === 403 ? 'e401' : e.status === 429 ? 'e429' : e.status === 400 && /credit/i.test(e.message) ? 'eCredit' : e.name === 'APIConnectionError' || /connection/i.test(e.message || '') ? 'eNet' : 'eAi');
+$('#b-ai').onclick = () => { if (!image) return msg('#read-msg', t('needImg'), 'bad'); keepKey(); if (!via()) return msg('#read-msg', t('needKey'), 'bad'); autoRead(); };
+$('#busy-x').onclick = () => { job?.abort(); job = null; $('#b-ai').disabled = false; render(); };
 
 // ---------- drawings ----------
 let S = null, auto = null;
@@ -363,7 +394,7 @@ async function make() {
   await fontsReady; msg('#go-msg');
   try { model = build(toPlan(doc)); auto = strengths(model); S = doc.strengths || auto; paint(); } catch (e) { console.error(e); model = null; show('edit'); msg('#go-msg', t('failed'), 'bad'); return; }
   const w = [doc.north == null && t('noNorth'), !doc.windows.length && t('noWin'), !doc.doors.some((d) => d.entry) && t('noDoor')].filter(Boolean).join(' ');
-  msg('#out-msg', w, 'bad'); show('out'); editor();
+  msg('#out-msg', [doc.auto && t('autoDone', doc.auto), w].filter(Boolean).join(' '), w || doc.auto?.how === 'door' ? 'bad' : ''); show('out'); editor();
 }
 function paint() {
   $('#out-name').textContent = model.m.name; $('#out-sub').textContent = [model.m.sub, `${model.total.toFixed(1)} m²`].filter(Boolean).join(' · ');
